@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "openrepair-checkup",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // The web app's files. Everything except these paths is served straight from Cloudflare's edge.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "run_worker_first": ["/api/*", "/health", "/mcp", "/mcp/*", "/t/*", "/r/*", "/share.html"]
+  },
+
+  // The shop's database: a Durable Object with built-in SQLite (works on the free plan, nothing to provision).
+  // Photo bytes go to a second class, one object per month, so the main database stays small.
+  "durable_objects": {
+    "bindings": [{ "name": "SHOP", "class_name": "Shop" }, { "name": "MEDIA", "class_name": "Media" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Shop"] }, { "tag": "v2", "new_sqlite_classes": ["Media"] }],
+
+  "vars": {
+    // Password hashing strength (PBKDF2-SHA256).
+    "PASSWORD_ITERATIONS": "100000"
+  },
+
+  // Optional: add SETUP_CODE as a secret in the Cloudflare dashboard so only you can create the first account.
+
+  // Once a day: the shop's keep-photos rule (Shop settings, "Keep photos for") and any webhook message still waiting.
+  // Free plan includes Cron Triggers. Webhook messages are otherwise sent by the Shop object's alarm.
+  "triggers": { "crons": ["23 3 * * *"] },
+
+  "observability": { "enabled": true }
+}
